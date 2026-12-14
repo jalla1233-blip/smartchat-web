@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1123">
+  <title>SmartChat Web</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@17.0.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="logo">S</span><div><b>SmartChat</b><small>Web Beta</small></div></div>
+      <span id="connection" class="status">Nicht verbunden</span>
+    </header>
+
+    <section id="loginView" class="panel login">
+      <div class="hero"><span class="logo big">S</span><h1>SmartChat</h1><p>Privat chatten. Auch mit Android.</p></div>
+      <div id="setupFields">
+        <label>Anzeigename<input id="displayName" maxlength="60" placeholder="Dein Name"></label>
+        <label>Benutzername<input id="username" maxlength="20" placeholder="z. B. alex_123" autocomplete="username"></label>
+        <button id="startBtn" class="primary">SmartChat starten</button>
+        <p class="hint">Kein E-Mail- oder Passwort-Login. Dein Browser erhält eine eigene Geräte-Identität.</p>
+      </div>
+      <div id="loading" class="hidden">Verbindung wird hergestellt …</div>
+    </section>
+
+    <section id="appView" class="app hidden">
+      <aside class="sidebar">
+        <div class="side-head"><h2>Deine Chats</h2><button id="newChatBtn" class="iconbtn" title="Freunde suchen">＋</button></div>
+        <div id="chatList" class="chat-list"><p class="muted pad">Noch keine Chats.</p></div>
+        <div class="side-bottom">
+          <button id="friendsBtn" class="secondary">Freunde suchen</button>
+          <button id="invitesBtn" class="secondary">Einladungen <span id="inviteCount"></span></button>
+          <div class="profile-line"><span id="myProfile"></span><button id="logoutBtn" class="quiet">Abmelden</button></div>
+        </div>
+      </aside>
+
+      <section id="welcome" class="conversation welcome">
+        <div class="welcome-mark">S</div><h2>Willkommen bei SmartChat</h2><p>Wähle einen Chat oder suche Freunde.</p>
+      </section>
+
+      <section id="chatView" class="conversation hidden">
+        <header class="chat-head"><button id="backBtn" class="iconbtn mobile-only">‹</button><div><b id="chatName">Chat</b><small id="chatUsername"></small></div><span class="e2ee">🔒 Ende-zu-Ende-verschlüsselt</span></header>
+        <div id="messages" class="messages"></div>
+        <form id="sendForm" class="composer"><input id="messageInput" maxlength="4000" placeholder="Nachricht schreiben …" autocomplete="off"><button class="primary" type="submit">Senden</button></form>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="searchDialog">
+    <div class="dialog-head"><h2>Freunde suchen</h2><button class="quiet closeDialog">✕</button></div>
+    <input id="searchInput" placeholder="Name oder Benutzername (mind. 2 Zeichen)">
+    <div id="searchResults" class="results"><p class="muted">Suche nach einem SmartChat-Nutzer.</p></div>
+  </dialog>
+  <dialog id="inviteDialog">
+    <div class="dialog-head"><h2>Einladungen</h2><button class="quiet closeDialog">✕</button></div>
+    <div id="inviteResults" class="results"></div>
+  </dialog>
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

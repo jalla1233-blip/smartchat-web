@@ -1,0 +1,9 @@
+{
+  "name": "SmartChat Web Beta",
+  "short_name": "SmartChat",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d1123",
+  "theme_color": "#0d1123",
+  "icons": []
+}
