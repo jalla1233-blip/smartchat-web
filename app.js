@@ -148,8 +148,14 @@ async function loadMessages(){
 }
 async function sendMessage(text){
   if(!currentChat)throw new Error("Kein Chat geöffnet.");
-  const key=await backend({action:"get_public_key",user_id:currentChat.user_id});
-  const encrypted=encryptEnvelope(text,currentChat.chat_id,currentChat.user_id,key.public_key);
+  const key=await backend({
+    action:"get_public_key",
+    user_id:currentChat.user_id || currentChat.other_user_id || currentChat.friend_id || "",
+    chat_id:currentChat.chat_id
+  });
+  const recipientId=key.user_id;
+  if(!recipientId)throw new Error("Chatpartner-ID fehlt.");
+  const encrypted=encryptEnvelope(text,currentChat.chat_id,recipientId,key.public_key);
   await backend({action:"send_message",chat_id:currentChat.chat_id,encrypted_content:encrypted});
   await loadMessages();
 }
