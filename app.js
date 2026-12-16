@@ -101,21 +101,48 @@ function rsaWrap(aesKey, recipientPublicKey){
 function rsaUnwrap(wrapped){
   return privateKey.decrypt(wrapped,"RSA-OAEP",{md:forge.md.sha256.create(),mgf1:{md:forge.md.sha1.create()}});
 }
-function normalizePublicKeyPem(value){
-  if(typeof value!=="string"||!value.trim())throw new Error("Der öffentliche Schlüssel des Chatpartners fehlt.");
-  const key=value.trim();
-  // Web-Schlüssel liegen bereits als PEM vor. AndroidKeyStore liefert häufig
-  // dagegen X.509-DER als Base64 ohne PEM-Kopfzeilen.
-  if(key.includes("-----BEGIN PUBLIC KEY-----")||key.includes("-----BEGIN RSA PUBLIC KEY-----"))return key;
-  const compact=key.replace(/\s/g,"");
-  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(compact)||compact.length<100){
-    throw new Error("Das Schlüsselformat des Chatpartners ist ungültig.");
+function parseRecipientPublicKey(value){
+  if(value && typeof value==="object"){
+    value=value.public_key || value.publicKey || value.key || "";
   }
-  const lines=compact.match(/.{1,64}/g)||[];
-  return "-----BEGIN PUBLIC KEY-----\n"+lines.join("\n")+"\n-----END PUBLIC KEY-----";
+  if(typeof value!=="string" || !value.trim()){
+    throw new Error("Öffentlicher Schlüssel fehlt (get_public_key).");
+  }
+  let raw=value.trim();
+  raw=raw.replace(/^["']|["']$/g,"").replace(/\\r\\n/g,"\n").replace(/\\n/g,"\n").replace(/\\r/g,"\n");
+  if(raw.startsWith("{")){
+    try{
+      const parsed=JSON.parse(raw);
+      raw=String(parsed.public_key || parsed.publicKey || parsed.key || "");
+    }catch(_){}
+  }
+  if(raw.includes("-----BEGIN")){
+    const normalized=raw.replace(/\r/g,"\n").trim()+"\n";
+    try{return forge.pki.publicKeyFromPem(normalized);}catch(_){}
+    const match=normalized.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
+    if(match){
+      raw=match[2].replace(/[^A-Za-z0-9+/=_-]/g,"").replace(/-/g,"+").replace(/_/g,"/");
+    }else{
+      throw new Error("Der öffentliche Schlüssel enthält einen beschädigten PEM-Block.");
+    }
+  }
+  const compact=raw.replace(/[\s"'`]/g,"").replace(/-/g,"+").replace(/_/g,"/");
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(compact) || compact.length<100){
+    throw new Error("Der öffentliche Schlüssel ist weder gültiges PEM noch Base64-DER.");
+  }
+  const lines=(compact.match(/.{1,64}/g)||[]).join("\n");
+  const candidates=[
+    "-----BEGIN PUBLIC KEY-----\n"+lines+"\n-----END PUBLIC KEY-----\n",
+    "-----BEGIN RSA PUBLIC KEY-----\n"+lines+"\n-----END RSA PUBLIC KEY-----\n"
+  ];
+  let lastError=null;
+  for(const pem of candidates){
+    try{return forge.pki.publicKeyFromPem(pem);}catch(e){lastError=e;}
+  }
+  throw new Error("RSA-Schlüssel konnte nicht gelesen werden (X.509/PKCS#1): "+(lastError?.message||"unbekanntes Format"));
 }
 function encryptEnvelope(message,chatId,recipientId,recipientPem){
-  const recipient=forge.pki.publicKeyFromPem(normalizePublicKeyPem(recipientPem));
+  const recipient=parseRecipientPublicKey(recipientPem);
   const own=publicKey;
   const aesKey=forge.random.getBytesSync(32), iv=forge.random.getBytesSync(12);
   const cipher=forge.cipher.createCipher("AES-GCM",aesKey);
