@@ -101,8 +101,21 @@ function rsaWrap(aesKey, recipientPublicKey){
 function rsaUnwrap(wrapped){
   return privateKey.decrypt(wrapped,"RSA-OAEP",{md:forge.md.sha256.create(),mgf1:{md:forge.md.sha1.create()}});
 }
+function normalizePublicKeyPem(value){
+  if(typeof value!=="string"||!value.trim())throw new Error("Der öffentliche Schlüssel des Chatpartners fehlt.");
+  const key=value.trim();
+  // Web-Schlüssel liegen bereits als PEM vor. AndroidKeyStore liefert häufig
+  // dagegen X.509-DER als Base64 ohne PEM-Kopfzeilen.
+  if(key.includes("-----BEGIN PUBLIC KEY-----")||key.includes("-----BEGIN RSA PUBLIC KEY-----"))return key;
+  const compact=key.replace(/\s/g,"");
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(compact)||compact.length<100){
+    throw new Error("Das Schlüsselformat des Chatpartners ist ungültig.");
+  }
+  const lines=compact.match(/.{1,64}/g)||[];
+  return "-----BEGIN PUBLIC KEY-----\n"+lines.join("\n")+"\n-----END PUBLIC KEY-----";
+}
 function encryptEnvelope(message,chatId,recipientId,recipientPem){
-  const recipient=forge.pki.publicKeyFromPem(recipientPem);
+  const recipient=forge.pki.publicKeyFromPem(normalizePublicKeyPem(recipientPem));
   const own=publicKey;
   const aesKey=forge.random.getBytesSync(32), iv=forge.random.getBytesSync(12);
   const cipher=forge.cipher.createCipher("AES-GCM",aesKey);
