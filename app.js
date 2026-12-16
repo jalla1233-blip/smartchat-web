@@ -7,7 +7,7 @@ const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
 const account = new Account(client);
 const $ = id => document.getElementById(id);
 let userId = "", myName = "", myUsername = "", privateKey = null, publicKey = null;
-let currentChat = null, chats = [], refreshHandle = null;
+let currentChat = null, chats = [], refreshHandle = null, presenceHandle = null, chatRefreshHandle = null;
 
 function toast(message){ const el=$("toast"); el.textContent=message; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),3200); }
 function setStatus(s){$("connection").textContent=s;}
@@ -61,16 +61,28 @@ async function resume(){
   try{
     const a=await account.get();userId=a.$id;
     const profile=JSON.parse(localStorage.getItem("smartchat_web_profile")||"null");
-    if(!profile)return;
+    if(!profile){setStatus("Bitte anmelden");return;}
     myName=profile.name;myUsername=profile.username;
     loadKeys(); await backend({action:"publish_public_key",public_key:forge.pki.publicKeyToPem(publicKey)});
     await enterApp();
-  }catch(e){setStatus("Nicht angemeldet");}
+  }catch(e){
+    console.error("SmartChat resume failed:",e);
+    setStatus("Verbindungsfehler: "+(e.message||String(e)));
+  }
+}
+async function refreshPresence(){
+  try{await backend({action:"presence_ping"});setStatus("Verbunden · Online");}
+  catch(e){console.warn("Presence ping failed:",e);setStatus("Verbindung gestört");}
 }
 async function enterApp(){
   setStatus("Verbunden");$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
   $("myProfile").textContent=`${myName} · @${myUsername}`;
   await loadChats(); await loadInvites();
+  await refreshPresence();
+  if(presenceHandle)clearInterval(presenceHandle);
+  presenceHandle=setInterval(refreshPresence,30000);
+  if(chatRefreshHandle)clearInterval(chatRefreshHandle);
+  chatRefreshHandle=setInterval(()=>loadChats().catch(e=>console.warn("Chat list refresh failed:",e)),10000);
 }
 async function loadChats(){
   const r=await backend({action:"get_private_chats"});chats=r.chats||[];
@@ -169,5 +181,6 @@ document.querySelectorAll(".closeDialog").forEach(b=>b.onclick=()=>b.closest("di
 $("searchInput").addEventListener("input",e=>{clearTimeout(window.searchTimer);window.searchTimer=setTimeout(()=>searchUsers(e.target.value).catch(err=>toast(err.message)),350);});
 $("sendForm").onsubmit=async e=>{e.preventDefault();const input=$("messageInput"),value=input.value.trim();if(!value)return;input.value="";try{await sendMessage(value);}catch(err){toast(err.message);input.value=value;}};
 $("backBtn").onclick=()=>{$("appView").classList.remove("chat-open");$("chatView").classList.add("hidden");$("welcome").classList.remove("hidden");currentChat=null;if(refreshHandle)clearInterval(refreshHandle);};
-$("logoutBtn").onclick=async()=>{try{await account.deleteSession("current");}catch{}localStorage.removeItem("smartchat_web_profile");location.reload();};
+$("logoutBtn").onclick=async()=>{try{await backend({action:"presence_offline"});}catch{}try{await account.deleteSession("current");}catch{}localStorage.removeItem("smartchat_web_profile");location.reload();};
+window.addEventListener("pagehide",()=>{if(presenceHandle)clearInterval(presenceHandle);if(chatRefreshHandle)clearInterval(chatRefreshHandle);});
 resume();
